@@ -2,7 +2,8 @@
 // The Riot key stays on the server.
 //   GET /api/review/lookup?riotId=Name%23TAG&platform=NA1   -> { puuid, gameName, tagLine, ids }
 //   GET /api/review/lookup?match=NA1_5676694528             -> { match, timeline } (raw match-v5)
-//   GET /api/review/lookup?puuid=...&platform=NA1&type=ranked&start=0&count=100 -> { ids } (your history, paged)
+//   GET /api/review/lookup?puuid=...&platform=NA1&type=ranked&start=0&count=100 -> { ids } (your history, paged;
+//       add &startTime=&endTime= in epoch seconds for a date range)
 //   GET /api/review/lookup?live=<puuid>&platform=NA1 -> { game: null } or { game: {...spectator-v5, players with solo/flex ranks} }
 // (Authorization: Bearer <ingest key>)
 
@@ -81,7 +82,10 @@ export async function GET(req: Request) {
       if (!route || !/^[\w-]{40,90}$/.test(puuid)) return NextResponse.json({ error: "Bad puuid or platform" }, { status: 400 });
       const start = Math.max(0, Number(url.searchParams.get("start")) || 0), count = Math.min(100, Math.max(1, Number(url.searchParams.get("count")) || 20));
       const type = url.searchParams.get("type");
-      const q = `start=${start}&count=${count}` + (type === "ranked" || type === "normal" ? `&type=${type}` : "");
+      // Optional date range in epoch seconds (Riot's startTime/endTime): reaches games older than plain paging does.
+      const from = Number(url.searchParams.get("startTime")), to = Number(url.searchParams.get("endTime"));
+      const q = `start=${start}&count=${count}` + (type === "ranked" || type === "normal" ? `&type=${type}` : "")
+        + (from > 0 ? `&startTime=${Math.floor(from)}` : "") + (to > 0 ? `&endTime=${Math.floor(to)}` : "");
       const ids: string[] = await riot(route, `/lol/match/v5/matches/by-puuid/${puuid}/ids?${q}`, key);
       return NextResponse.json({ ids });
     }
