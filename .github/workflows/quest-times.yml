@@ -1,0 +1,30 @@
+# When top laners finish the top lane role quest (Teleport upgrade), by tier (public/research/quest-times.json).
+name: Quest times (research)
+
+on:
+  workflow_dispatch:
+    inputs:
+      per_tier: { description: "Games per tier", default: "25" }
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+        run: |
+          V=$(curl -s https://ddragon.leagueoflegends.com/api/versions.json | python3 -c "import json,sys;print('.'.join(json.load(sys.stdin)[0].split('.')[:2]))")
+          python3 scripts/research/quest_times.py "$V" "${{ inputs.per_tier }}"
+      - name: Commit
+        run: |
+          git config user.name "custy-bot"; git config user.email "actions@users.noreply.github.com"
+          git add public/research
+          git diff --cached --quiet && exit 0
+          git commit -m "Research: top quest times"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
